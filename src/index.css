@@ -1,0 +1,122 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Ccalle Fábrica · modo oscuro en blanco y negro, como el logo.
+   Los colores son tripletes RGB para que Tailwind pueda aplicar opacidad (bg-ink/10). */
+:root {
+  --ground: 10 10 10;       /* #0a0a0a fondo de la app */
+  --surface: 17 17 17;      /* #111111 paneles */
+  --raised: 26 26 26;       /* #1a1a1a hover, campos */
+  --active: 36 36 36;       /* #242424 ítem activo del menú */
+  --border: 38 38 38;       /* #262626 borde de paneles */
+  --rule: 29 29 29;         /* #1d1d1d líneas entre filas */
+  --control: 68 68 68;      /* #444444 borde de controles */
+  --ink: 245 245 245;       /* #f5f5f5 texto principal */
+  --muted: 180 180 180;     /* #b4b4b4 texto secundario */
+  --faint: 148 148 148;     /* #949494 datos de apoyo */
+  --positive: 74 199 130;
+  --positive-bg: 22 40 29;
+  --negative: 236 98 118;
+  --negative-bg: 46 24 30;
+  --warning: 232 184 92;
+  --warning-bg: 42 33 16;
+
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  background: rgb(var(--ground));
+  color: rgb(var(--ink));
+}
+
+body {
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  font-variation-settings: 'wdth' 100;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Títulos condensados, eco de las letras altas del logo. */
+.font-condensed {
+  font-stretch: 72%;
+  font-variation-settings: 'wdth' 72;
+  letter-spacing: -0.01em;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgb(var(--ink));
+  color: rgb(var(--ground));
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--ink));
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* evita el zoom automático en iPhone */
+}
+@media (min-width: 768px) {
+  input,
+  textarea,
+  select {
+    font-size: 14px;
+  }
+}
+
+/* Botón que responde al toque sin demora en pantallas táctiles */
+button,
+a {
+  touch-action: manipulation;
+}
+
+@media (hover: none) {
+  .hover-only {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.anim-rise {
+  animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.anim-fade {
+  animation: fade 160ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise,
+  .anim-fade {
+    animation: fade 120ms ease-out both;
+  }
+}
