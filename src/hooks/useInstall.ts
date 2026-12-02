@@ -24,12 +24,25 @@ if (typeof window !== 'undefined') {
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+/** Dispositivo y navegador, solo para mostrar los pasos de instalación que corresponden. */
+export type Plataforma = 'android' | 'ios-safari' | 'ios-otro' | 'chrome' | 'edge' | 'safari-mac' | 'firefox' | 'otro';
+
+function detectarPlataforma(): Plataforma {
+  const ua = navigator.userAgent;
+  const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1); // iPad nuevo se presenta como Mac
+  if (ios) return /crios|fxios|edgios/i.test(ua) ? 'ios-otro' : 'ios-safari';
+  if (/android/i.test(ua)) return 'android';
+  if (/edg\//i.test(ua)) return 'edge';
+  if (/firefox/i.test(ua)) return 'firefox';
+  if (/chrome|chromium|crios/i.test(ua)) return 'chrome';
+  if (/safari/i.test(ua) && /macintosh/i.test(ua)) return 'safari-mac';
+  return 'otro';
+}
 
 /**
  * Instalar la app en el teléfono o la PC.
- * - Chrome/Edge/Android: abre el diálogo de instalación del navegador.
- * - iPhone/iPad (Safari): no hay diálogo; se muestran los pasos de "Agregar a inicio".
+ * - Chrome/Edge/Android: si el navegador lo permite, abre su diálogo de instalación.
+ * - Si no (iPhone, Safari, o el navegador todavía no lo ofrece): se muestran los pasos a mano.
  */
 export function useInstall() {
   const [, force] = useState(0);
@@ -41,18 +54,17 @@ export function useInstall() {
     };
   }, []);
 
-  const installed = isStandalone();
-  const ios = !installed && isIOS();
-  const canPrompt = !installed && deferred !== null;
+  const instalada = isStandalone();
 
+  /** Abre el diálogo del navegador. Devuelve false si no hay diálogo (hay que mostrar los pasos). */
   const install = async () => {
     if (!deferred) return false;
     await deferred.prompt();
-    const { outcome } = await deferred.userChoice;
+    await deferred.userChoice;
     deferred = null;
     emit();
-    return outcome === 'accepted';
+    return true;
   };
 
-  return { available: canPrompt || ios, ios, install };
+  return { instalada, dialogo: !instalada && deferred !== null, plataforma: detectarPlataforma(), install };
 }

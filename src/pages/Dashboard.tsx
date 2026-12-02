@@ -10,6 +10,7 @@ import { useProveedores, useProveedoresPapelera } from '../services/proveedores'
 import { useInsumos, useInsumosPapelera, useRollos, useRollosPapelera } from '../services/inventario';
 import { estadoInsumo, estadoRollo } from './inventario/comun';
 import { usePermisos } from '../hooks/usePermisos';
+import { AvisoInstalar } from '../components/InstalarApp';
 
 const hoy = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
@@ -100,6 +101,8 @@ export function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Dashboard" subtitle={<span className="first-letter:uppercase">{hoy}</span>} />
+
+      <AvisoInstalar />
 
       {/* Indicadores: un solo panel dividido */}
       {kpis.length > 0 && (

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
-import { Download, LayoutGrid, LogOut, Share, SquarePlus, X } from 'lucide-react';
+import { LayoutGrid, LogOut, X } from 'lucide-react';
 import { GRUPOS, MODULOS, moduloPorPath } from '../config/modules';
 import { useAuth } from '../hooks/useAuth';
-import { useInstall } from '../hooks/useInstall';
 import { usePermisos } from '../hooks/usePermisos';
-import { Button, Modal } from './ui';
+import { BotonInstalar } from './InstalarApp';
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const { puedeEntrar } = usePermisos();
@@ -56,18 +55,13 @@ function Brand() {
 function AccountBlock() {
   const { session, signOut } = useAuth();
   const { perfil } = usePermisos();
-  const { available, ios, install } = useInstall();
-  const [iosHelp, setIosHelp] = useState(false);
   const email = session?.user.email ?? '';
   const nombre = perfil?.nombre || email;
 
   return (
     <div className="flex flex-col gap-3">
-      {available && (
-        <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={() => (ios ? setIosHelp(true) : install())} className="w-full">
-          Instalar app
-        </Button>
-      )}
+      {/* Siempre visible mientras no esté instalada: abre el diálogo del navegador o los pasos. */}
+      <BotonInstalar />
       <div className="flex items-center gap-2.5 px-1">
         <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-active text-sm font-semibold uppercase">{nombre.charAt(0) || '·'}</span>
         <span className="min-w-0 flex-1" title={email}>
@@ -84,22 +78,6 @@ function AccountBlock() {
         </button>
       </div>
 
-      <Modal open={iosHelp} onClose={() => setIosHelp(false)} title="Instalar en iPhone o iPad" width="sm">
-        <ol className="flex flex-col gap-3 text-sm text-muted">
-          <li className="flex items-center gap-3">
-            <Share className="h-5 w-5 flex-none text-ink" aria-hidden />
-            <span>
-              En Safari, tocá <strong className="font-medium text-ink">Compartir</strong> en la barra de abajo.
-            </span>
-          </li>
-          <li className="flex items-center gap-3">
-            <SquarePlus className="h-5 w-5 flex-none text-ink" aria-hidden />
-            <span>
-              Elegí <strong className="font-medium text-ink">Agregar a inicio</strong> y confirmá.
-            </span>
-          </li>
-        </ol>
-      </Modal>
     </div>
   );
 }
