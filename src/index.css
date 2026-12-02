@@ -28,10 +28,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  /* Sin agrandar el texto al girar el teléfono. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 html,
 body {
   background: rgb(var(--ground));
   color: rgb(var(--ink));
+  /* Es una app, no un documento: sin "tirar para recargar" ni rebote de toda la página. */
+  overscroll-behavior: none;
 }
 
 body {
@@ -65,12 +73,13 @@ body {
   outline-offset: 2px;
 }
 
+/* 16px en cualquier pantalla táctil (teléfono o tablet): menos que eso y iOS hace zoom al tocar el campo. */
 input,
 textarea,
 select {
-  font-size: 16px; /* evita el zoom automático en iPhone */
+  font-size: 16px;
 }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
   input,
   textarea,
   select {
@@ -78,10 +87,38 @@ select {
   }
 }
 
-/* Botón que responde al toque sin demora en pantallas táctiles */
+/* Controles: responden al toque sin demora y no seleccionan su texto al mantener apretado.
+   El contenido (nombres, códigos, teléfonos) sigue siendo seleccionable. */
 button,
-a {
+a,
+label,
+summary,
+[role='button'],
+[role='radio'],
+[role='tab'] {
   touch-action: manipulation;
+}
+button,
+[role='button'],
+[role='radio'],
+[role='tab'],
+nav a {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Listas con scroll propio (modales, menú, filtros): el scroll no se pasa a la página de atrás. */
+.scroll-contain {
+  overscroll-behavior: contain;
+}
+.scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.scroll-x::-webkit-scrollbar {
+  display: none;
 }
 
 @media (hover: none) {

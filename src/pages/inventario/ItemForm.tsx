@@ -5,6 +5,7 @@ import { Button, Field, Input, Modal } from '../../components/ui';
 import { errorMessage } from '../../lib/supabase';
 import { decimalChars, formatDate, formatMoney, formatNum, numToInput, parseDecimal } from '../../lib/format';
 import { useActualizarItem, type Clase } from '../../services/inventario';
+import { formatUsd } from '../../services/cotizacion';
 import type { Insumo, RolloTela } from '../../types';
 import { EstadoPill, estadoInsumo, estadoRollo } from './comun';
 
@@ -15,11 +16,13 @@ interface Props {
   onClose: () => void;
   onPapelera: (item: RolloTela | Insumo) => void;
   onEditarLote: (item: RolloTela | Insumo) => void;
+  /** Permiso de solo ver: muestra el rollo sin poder cambiarlo. */
+  soloLectura?: boolean;
 }
 
 type Form = { texto: string; cant: string; cantDisp: string; kg: string; kgDisp: string };
 
-export function ItemForm({ open, clase, item, onClose, onPapelera, onEditarLote }: Props) {
+export function ItemForm({ open, clase, item, onClose, onPapelera, onEditarLote, soloLectura = false }: Props) {
   const actualizar = useActualizarItem(clase);
   const [form, setForm] = useState<Form>({ texto: '', cant: '', cantDisp: '', kg: '', kgDisp: '' });
   const [intento, setIntento] = useState(false);
@@ -91,9 +94,9 @@ export function ItemForm({ open, clase, item, onClose, onPapelera, onEditarLote 
 
   const lote = rollo?.lote ?? insumo?.lote;
   const resumenLote = rollo
-    ? [rollo.lote.tipo?.nombre, rollo.lote.proveedor?.nombre_comercial, rollo.lote.costo_metro ? `${formatMoney(rollo.lote.costo_metro)}/m` : null, rollo.lote.ancho_cm ? `${formatNum(rollo.lote.ancho_cm)} cm` : null]
+    ? [rollo.lote.tipo?.nombre, rollo.lote.proveedor?.nombre_comercial, rollo.lote.costo_metro ? `${formatMoney(rollo.lote.costo_metro)}/m${rollo.lote.costo_metro_usd ? ` (${formatUsd(rollo.lote.costo_metro_usd)})` : ''}` : null, rollo.lote.ancho_cm ? `${formatNum(rollo.lote.ancho_cm)} cm` : null]
     : insumo
-      ? [insumo.lote.tipo?.nombre, insumo.lote.proveedor?.nombre_comercial, insumo.lote.costo_unitario ? `${formatMoney(insumo.lote.costo_unitario)} c/u` : null, insumo.lote.unidad]
+      ? [insumo.lote.tipo?.nombre, insumo.lote.proveedor?.nombre_comercial, insumo.lote.costo_unitario ? `${formatMoney(insumo.lote.costo_unitario)} c/u${insumo.lote.costo_unitario_usd ? ` (${formatUsd(insumo.lote.costo_unitario_usd)})` : ''}` : null, insumo.lote.unidad]
       : [];
 
   return (
@@ -103,7 +106,10 @@ export function ItemForm({ open, clase, item, onClose, onPapelera, onEditarLote 
       title={item?.codigo ?? ''}
       description={item ? <span className="num">Ingresado el {formatDate(item.created_at)}</span> : undefined}
       footer={
-        item && (
+        item &&
+        (soloLectura ? (
+          <Button onClick={onClose}>Cerrar</Button>
+        ) : (
           <>
             <Button variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={() => onPapelera(item)} className="hover:!bg-negative-bg hover:!text-negative sm:mr-auto">
               Enviar a papelera
@@ -113,20 +119,23 @@ export function ItemForm({ open, clase, item, onClose, onPapelera, onEditarLote 
               Guardar cambios
             </Button>
           </>
-        )
+        ))
       }
     >
       {item && lote && (
-        <form id="item-form" onSubmit={submit} noValidate className="flex flex-col gap-5">
+        <form id="item-form" onSubmit={submit} noValidate>
+          <fieldset disabled={soloLectura} className="flex flex-col gap-5">
           {/* Lote al que pertenece */}
           <div className="flex items-center gap-3 rounded-control border border-border px-3 py-2.5">
             <span className="min-w-0 flex-1">
               <span className="block text-xs text-faint">Lote del {formatDate(lote.created_at)}</span>
               <span className="mt-0.5 block truncate text-sm text-muted">{resumenLote.filter(Boolean).join(' · ')}</span>
             </span>
-            <Button size="sm" variant="ghost" icon={<Pencil className="h-4 w-4" />} type="button" onClick={() => onEditarLote(item)}>
-              Editar lote
-            </Button>
+            {!soloLectura && (
+              <Button size="sm" variant="ghost" icon={<Pencil className="h-4 w-4" />} type="button" onClick={() => onEditarLote(item)}>
+                Editar lote
+              </Button>
+            )}
           </div>
 
           <Field label={esTela ? 'Color' : 'Detalle'} optional={!esTela} error={err('texto')}>
@@ -156,7 +165,7 @@ export function ItemForm({ open, clase, item, onClose, onPapelera, onEditarLote 
                 </>
               )}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className={soloLectura ? 'hidden' : 'mt-3 flex flex-wrap gap-2'}>
               <Button size="sm" type="button" onClick={() => setForm((f) => ({ ...f, cantDisp: f.cant, kgDisp: f.kg }))}>
                 Sin usar
               </Button>
@@ -165,6 +174,7 @@ export function ItemForm({ open, clase, item, onClose, onPapelera, onEditarLote 
               </Button>
             </div>
           </div>
+          </fieldset>
         </form>
       )}
     </Modal>

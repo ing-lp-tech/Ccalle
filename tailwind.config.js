@@ -3,8 +3,15 @@
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // hover: solo con mouse. En pantallas táctiles el hover "queda pegado" después de tocar.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
+      screens: {
+        // Según lo que puede hacer el dispositivo, no según su ancho.
+        // mouse: → con mouse o trackpad (tamaños compactos). Sin prefijo → tamaños cómodos para el dedo.
+        mouse: { raw: '(hover: hover) and (pointer: fine)' },
+      },
       colors: {
         ground: v('ground'),
         surface: v('surface'),

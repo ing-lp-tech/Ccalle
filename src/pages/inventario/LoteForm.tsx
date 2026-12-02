@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button, Field, Input, Modal, Select } from '../../components/ui';
 import { errorMessage } from '../../lib/supabase';
-import { decimalChars, formatDate, numToInput, parseDecimal, plural } from '../../lib/format';
+import { decimalChars, formatDate, formatMoney, numToInput, parseDecimal, plural } from '../../lib/format';
 import { useProveedores } from '../../services/proveedores';
 import { useActualizarLote, useTiposInsumo, useTiposTela, type Clase } from '../../services/inventario';
 import type { LoteInsumo, LoteTela } from '../../types';
 import { ProveedorOptions, UNIDADES } from './comun';
+import { formatUsd } from '../../services/cotizacion';
 
 interface Props {
   open: boolean;
@@ -51,6 +52,12 @@ export function LoteForm({ open, clase, lote, cantidad, onClose }: Props) {
   const anchoNum = parseDecimal(ancho);
   const errCosto = costoNum !== null && (Number.isNaN(costoNum) || costoNum < 0) ? 'Escribí un número, ej: 2500.' : undefined;
   const errAncho = anchoNum !== null && (Number.isNaN(anchoNum) || anchoNum <= 0) ? 'Escribí el ancho en centímetros.' : undefined;
+
+  // Equivalente en dólares con la cotización guardada el día del ingreso.
+  const cotizacion = lote?.cotizacion_usd ?? null;
+  const hintUsd = cotizacion
+    ? `${costoNum && costoNum > 0 ? `= ${formatUsd(costoNum / cotizacion)} · ` : ''}blue ${formatMoney(cotizacion)} del ${lote ? formatDate(lote.created_at) : ''}`
+    : 'Este lote no tiene cotización del dólar guardada.';
 
   // Un proveedor del lote que ya está en la papelera igual se muestra en la lista.
   const listaProveedores = proveedores.data ?? [];
@@ -118,7 +125,7 @@ export function LoteForm({ open, clase, lote, cantidad, onClose }: Props) {
         </div>
         {esTela ? (
           <>
-            <Field label="Costo ($/m)" optional error={intento ? errCosto : undefined}>
+            <Field label="Costo ($/m)" optional error={intento ? errCosto : undefined} hint={hintUsd}>
               {(p) => <Input {...p} value={costo} inputMode="decimal" autoComplete="off" placeholder="0" className="num" onChange={(e) => setCosto(decimalChars(e.target.value))} />}
             </Field>
             <Field label="Ancho (cm)" optional error={intento ? errAncho : undefined}>
@@ -138,7 +145,7 @@ export function LoteForm({ open, clase, lote, cantidad, onClose }: Props) {
                 </Select>
               )}
             </Field>
-            <Field label="Costo ($/u)" optional error={intento ? errCosto : undefined}>
+            <Field label="Costo ($/u)" optional error={intento ? errCosto : undefined} hint={hintUsd}>
               {(p) => <Input {...p} value={costo} inputMode="decimal" autoComplete="off" placeholder="0" className="num" onChange={(e) => setCosto(decimalChars(e.target.value))} />}
             </Field>
           </>

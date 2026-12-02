@@ -51,6 +51,11 @@ export interface LoteTela {
   proveedor_id: number | null;
   costo_metro: number;
   ancho_cm: number | null;
+  /** Dólar blue (venta) del día del ingreso. */
+  cotizacion_usd: number | null;
+  cotizacion_fuente: string | null;
+  /** costo_metro / cotizacion_usd, lo calcula la base. */
+  costo_metro_usd: number | null;
   created_at: string;
   tipo: Pick<TipoTela, 'id' | 'nombre' | 'composicion' | 'onzas'> | null;
   proveedor: ProveedorRef | null;
@@ -76,6 +81,9 @@ export interface LoteInsumo {
   proveedor_id: number | null;
   unidad: string;
   costo_unitario: number;
+  cotizacion_usd: number | null;
+  cotizacion_fuente: string | null;
+  costo_unitario_usd: number | null;
   created_at: string;
   tipo: Pick<TipoInsumo, 'id' | 'nombre' | 'composicion'> | null;
   proveedor: ProveedorRef | null;
@@ -91,4 +99,28 @@ export interface Insumo {
   deleted_at: string | null;
   created_at: string;
   lote: LoteInsumo;
+}
+
+// ---------------------------------------------------------------------
+// Equipo
+// ---------------------------------------------------------------------
+export type NivelPermiso = 'ver' | 'editar';
+
+export interface Rol {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  es_dueno: boolean;
+  created_at: string;
+  permisos: { modulo: string; nivel: NivelPermiso }[];
+}
+
+export interface Perfil {
+  id: string;
+  nombre: string;
+  email: string | null;
+  rol_id: number | null;
+  activo: boolean;
+  created_at: string;
+  rol: Rol | null;
 }

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Button, ConfirmDialog, Field, IconButton, Input, Modal, Select } from '../../components/ui';
 import { errorMessage } from '../../lib/supabase';
 import { decimalChars, formatMoney, formatNum, parseDecimal, plural } from '../../lib/format';
 import { useProveedores } from '../../services/proveedores';
+import { formatUsd, useDolarBlue } from '../../services/cotizacion';
 import { useIngresarInsumos, useIngresarRollos, useTiposInsumo, useTiposTela, type Clase } from '../../services/inventario';
 import { ProveedorOptions, UNIDADES, detalleTipo, prefijo } from './comun';
 import { TipoForm } from './TipoForm';
@@ -30,6 +31,8 @@ export function IngresoForm({ open, clase, onClose }: Props) {
   const ingresarRollos = useIngresarRollos();
   const ingresarInsumos = useIngresarInsumos();
   const guardando = ingresarRollos.isPending || ingresarInsumos.isPending;
+  // Dólar blue (venta): se pide al abrir el formulario y se guarda con el lote.
+  const dolar = useDolarBlue(open);
 
   const [tipo, setTipo] = useState('');
   const [costo, setCosto] = useState('');
@@ -128,6 +131,9 @@ export function IngresoForm({ open, clase, onClose }: Props) {
     setIntento(true);
     if (errTipo || errCosto || errAncho || errLista) return;
     const proveedorId = proveedor ? Number(proveedor) : null;
+    // Si la cotización no llegó todavía, se intenta una vez más antes de guardar.
+    let cotizacion = dolar.data ?? null;
+    if (!cotizacion) cotizacion = (await dolar.refetch()).data ?? null;
     try {
       if (esTela) {
         await ingresarRollos.mutateAsync({
@@ -136,6 +142,7 @@ export function IngresoForm({ open, clase, onClose }: Props) {
           costo_metro: costoNum ?? 0,
           ancho_cm: anchoNum,
           rollos: analisis.usadas.map((f) => ({ color: f.texto, metros: parseDecimal(f.cant) ?? 0, kg: parseDecimal(f.kg) ?? 0 })),
+          cotizacion,
         });
         toast.success(`${plural(analisis.usadas.length, 'rollo ingresado', 'rollos ingresados')} de ${tipoElegido?.nombre ?? 'tela'}`);
       } else {
@@ -145,9 +152,11 @@ export function IngresoForm({ open, clase, onClose }: Props) {
           unidad,
           costo_unitario: costoNum ?? 0,
           items: analisis.usadas.map((f) => ({ detalle: f.texto, cantidad: parseDecimal(f.cant) ?? 0 })),
+          cotizacion,
         });
         toast.success(`${plural(analisis.usadas.length, 'fila ingresada', 'filas ingresadas')} de ${tipoElegido?.nombre ?? 'insumo'}`);
       }
+      if (!cotizacion) toast.warning('No se pudo obtener el dólar blue: el costo quedó guardado solo en pesos.');
       onClose();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -159,6 +168,8 @@ export function IngresoForm({ open, clase, onClose }: Props) {
   const prefijoCodigo = prefijo(tipoElegido?.nombre, esTela ? 'TEL' : 'INS');
   // Tela: costo por metro × metros. Insumos: costo por unidad × cantidad.
   const costoTotal = (costoNum ?? 0) * analisis.metros;
+  const venta = dolar.data?.venta;
+  const costoValido = costoNum !== null && !Number.isNaN(costoNum) && costoNum > 0;
   const listas = analisis.usadas.length - analisis.errores.size;
 
   return (
@@ -184,6 +195,7 @@ export function IngresoForm({ open, clase, onClose }: Props) {
                     ` · ${formatNum(analisis.metros)} ${unidad}`
                   )}
                   {costoTotal > 0 && ` · ${formatMoney(costoTotal)}`}
+                  {costoTotal > 0 && venta && ` (${formatUsd(costoTotal / venta)})`}
                 </>
               ) : (
                 'Sin filas cargadas'
@@ -261,6 +273,36 @@ export function IngresoForm({ open, clase, onClose }: Props) {
                 </Field>
               </div>
             </div>
+
+            {/* Cotización del dólar blue */}
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule pt-3 text-xs" aria-live="polite">
+              {dolar.isLoading ? (
+                <span className="text-faint">Buscando la cotización del dólar blue…</span>
+              ) : dolar.data ? (
+                <>
+                  <span className="num text-muted">
+                    Dólar blue venta <span className="text-ink">{formatMoney(dolar.data.venta)}</span>
+                    {dolar.data.fecha && <span className="text-faint"> · {new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(dolar.data.fecha)}</span>}
+                  </span>
+                  {costoValido && venta && (
+                    <span className="num font-medium text-ink">
+                      = {formatUsd(costoNum / venta)} {esTela ? 'por metro' : 'por unidad'}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-warning">No se pudo obtener el dólar blue. Si guardás así, el costo queda solo en pesos.</span>
+              )}
+              <button
+                type="button"
+                onClick={() => dolar.refetch()}
+                disabled={dolar.isFetching}
+                className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded px-1.5 text-faint transition-colors hover:text-ink active:text-ink disabled:opacity-50 mouse:min-h-0 mouse:py-1"
+              >
+                <RefreshCw className={clsx('h-3.5 w-3.5', dolar.isFetching && 'animate-spin')} aria-hidden />
+                Actualizar
+              </button>
+            </div>
           </fieldset>
 
           {/* Lista */}
@@ -274,7 +316,7 @@ export function IngresoForm({ open, clase, onClose }: Props) {
               </Button>
             </div>
 
-            <div className={clsx('hidden gap-2 px-1 pb-1.5 text-xs text-faint sm:grid', esTela ? 'grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_72px]' : 'grid-cols-[28px_minmax(0,2fr)_minmax(0,1fr)_72px]')}>
+            <div className={clsx('hidden gap-2 px-1 pb-1.5 text-xs text-faint sm:grid', esTela ? 'grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_88px]' : 'grid-cols-[28px_minmax(0,2fr)_minmax(0,1fr)_88px]')}>
               <span>#</span>
               <span>{esTela ? 'Color' : 'Detalle (color, medida…)'}</span>
               <span>{esTela ? 'Metros' : `Cantidad (${unidad})`}</span>
@@ -287,7 +329,7 @@ export function IngresoForm({ open, clase, onClose }: Props) {
                 const e = intento ? analisis.errores.get(f.key) : undefined;
                 return (
                   <li key={f.key} className="anim-rise rounded-control border border-border p-2.5 sm:border-0 sm:p-0">
-                    <div className={clsx('grid grid-cols-2 gap-2 sm:items-center', esTela ? 'sm:grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_72px]' : 'sm:grid-cols-[28px_minmax(0,2fr)_minmax(0,1fr)_72px]')}>
+                    <div className={clsx('grid grid-cols-2 gap-2 sm:items-center', esTela ? 'sm:grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_88px]' : 'sm:grid-cols-[28px_minmax(0,2fr)_minmax(0,1fr)_88px]')}>
                       <div className="col-span-2 flex items-center justify-between sm:contents">
                         <span className="num pl-1 text-xs text-faint">
                           <span className="sm:hidden">{esTela ? 'Rollo' : 'Fila'} </span>
@@ -312,7 +354,7 @@ export function IngresoForm({ open, clase, onClose }: Props) {
                         autoComplete="off"
                         onChange={(ev) => set(f.key, 'texto', ev.target.value)}
                         onKeyDown={(ev) => onEnter(ev, i, false)}
-                        className={clsx('h-9', esTela ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-1')}
+                        className="col-span-2 h-11 sm:col-span-1 mouse:h-9"
                       />
                       <Input
                         aria-label={esTela ? `Metros del rollo ${i + 1}` : `Cantidad de la fila ${i + 1}`}
@@ -323,7 +365,7 @@ export function IngresoForm({ open, clase, onClose }: Props) {
                         autoComplete="off"
                         onChange={(ev) => set(f.key, 'cant', decimalChars(ev.target.value))}
                         onKeyDown={(ev) => onEnter(ev, i, !esTela)}
-                        className={clsx('num h-9', !esTela && 'col-span-2 sm:col-span-1')}
+                        className={clsx('num h-11 mouse:h-9', !esTela && 'col-span-2 sm:col-span-1')}
                       />
                       {esTela && (
                         <Input
@@ -335,7 +377,7 @@ export function IngresoForm({ open, clase, onClose }: Props) {
                           autoComplete="off"
                           onChange={(ev) => set(f.key, 'kg', decimalChars(ev.target.value))}
                           onKeyDown={(ev) => onEnter(ev, i, true)}
-                          className="num h-9"
+                          className="num h-11 mouse:h-9"
                         />
                       )}
                     </div>

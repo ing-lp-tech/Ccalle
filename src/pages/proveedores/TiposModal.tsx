@@ -54,7 +54,7 @@ export function TiposModal({ open, onClose, usoPorTipo }: Props) {
     <Modal open={open} onClose={onClose} title="Tipos de proveedor" description="Sirven para agrupar y filtrar a los proveedores." width="sm">
       <form onSubmit={agregar} className="flex gap-2">
         <Input aria-label="Nombre del tipo nuevo" placeholder="Nuevo tipo, ej: Tintorería" value={nuevo} maxLength={60} onChange={(e) => setNuevo(e.target.value)} />
-        <Button type="submit" variant="primary" loading={guardar.isPending && editId === null} disabled={!nuevo.trim()} className="h-10">
+        <Button type="submit" variant="primary" loading={guardar.isPending && editId === null} disabled={!nuevo.trim()} className="h-11 mouse:h-10">
           Agregar
         </Button>
       </form>
@@ -86,7 +86,7 @@ export function TiposModal({ open, onClose, usoPorTipo }: Props) {
                         setEditId(null);
                       }
                     }}
-                    className="h-9"
+                    className="h-11 mouse:h-9"
                   />
                   <IconButton label="Guardar nombre" onClick={renombrar}>
                     <Check className="h-4 w-4" />

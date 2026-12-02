@@ -26,9 +26,10 @@ export function errorMessage(error: unknown): string {
       return 'Algún dato no tiene el formato correcto.';
     case '42P01':
     case '42883':
+    case '42703':
     case 'PGRST202':
     case 'PGRST205':
-      return 'Falta crear las tablas en Supabase. Ejecutá los scripts de la carpeta supabase/ (01, 02…) en el SQL Editor.';
+      return 'Falta crear las tablas en Supabase. Ejecutá los scripts de la carpeta supabase/ (01, 02, 03…) en el SQL Editor.';
     case '42501':
       return 'No tenés permiso para hacer esto.';
   }

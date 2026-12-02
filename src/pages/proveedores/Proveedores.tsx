@@ -6,6 +6,7 @@ import { ChevronRight, Mail, MessageCircle, Pencil, Plus, Tags, Trash2 } from 'l
 import { Button, ConfirmDialog, ErrorBlock, FiltroChip, IconButton, PageHeader, Panel, Pill, SearchInput, Skeleton } from '../../components/ui';
 import { errorMessage } from '../../lib/supabase';
 import { formatDate, formatPhone, normalize, plural } from '../../lib/format';
+import { usePermisos } from '../../hooks/usePermisos';
 import { useProveedores, useProveedoresPapelera, usePapeleraProveedor, useTiposProveedor } from '../../services/proveedores';
 import type { Proveedor } from '../../types';
 import { ProveedorForm } from './ProveedorForm';
@@ -16,6 +17,8 @@ export function Proveedores() {
   const papelera = useProveedoresPapelera();
   const tipos = useTiposProveedor();
   const moverPapelera = usePapeleraProveedor();
+  // Con permiso de solo ver: se puede mirar y contactar, pero no cargar ni cambiar.
+  const editable = usePermisos().puede('proveedores', 'editar');
 
   const [params, setParams] = useSearchParams();
   const [busqueda, setBusqueda] = useState('');
@@ -29,13 +32,13 @@ export function Proveedores() {
 
   // Acceso directo "Nuevo proveedor" del ícono de la app instalada (?nuevo=1)
   useEffect(() => {
-    if (params.get('nuevo') === '1') {
+    if (params.get('nuevo') === '1' && editable) {
       setEditando(null);
       setFormOpen(true);
       params.delete('nuevo');
       setParams(params, { replace: true });
     }
-  }, [params, setParams]);
+  }, [params, setParams, editable]);
 
   const porBusqueda = useMemo(() => {
     const q = normalize(busqueda.trim());
@@ -114,6 +117,7 @@ export function Proveedores() {
         title="Proveedores"
         subtitle={subtitulo}
         actions={
+          editable && (
           <>
             <Button icon={<Tags className="h-4 w-4" />} onClick={() => setTiposOpen(true)}>
               Tipos
@@ -122,15 +126,16 @@ export function Proveedores() {
               Nuevo proveedor
             </Button>
           </>
+          )
         }
       />
 
       <Panel>
         {/* Búsqueda y filtro por tipo */}
-        <div className="flex flex-col gap-3 border-b border-border p-3 md:flex-row md:items-start">
-          <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar nombre, código, teléfono…" label="Buscar proveedores" className="md:w-[320px] md:flex-none" />
+        <div className="flex flex-col gap-3 border-b border-border p-3 xl:flex-row xl:items-start">
+          <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar nombre, código, teléfono…" label="Buscar proveedores" className="xl:w-[320px] xl:flex-none" />
 
-          <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0" role="group" aria-label="Filtrar por tipo">
+          <div className="scroll-x -mx-3 flex gap-1.5 px-3 xl:mx-0 xl:flex-wrap xl:overflow-visible xl:px-0" role="group" aria-label="Filtrar por tipo">
             <FiltroChip activo={tipoFiltro === null} onClick={() => setTipoFiltro(null)} label="Todos" count={porBusqueda.length} />
             {tiposConUso.map((t) => (
               <FiltroChip key={t.id} activo={tipoFiltro === t.id} onClick={() => setTipoFiltro(tipoFiltro === t.id ? null : t.id)} label={t.nombre} count={conteoTipos.get(t.id) ?? 0} />
@@ -148,9 +153,11 @@ export function Proveedores() {
               <p className="text-base font-medium">Todavía no hay proveedores cargados</p>
               <p className="mt-1 text-sm text-muted">Empezá por los de telas y los talleres con los que trabajás todas las semanas.</p>
             </div>
-            <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={abrirNuevo}>
-              Agregar el primero
-            </Button>
+            {editable && (
+              <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={abrirNuevo}>
+                Agregar el primero
+              </Button>
+            )}
           </div>
         ) : visibles.length === 0 ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-8 text-sm text-muted md:px-6">
@@ -167,7 +174,7 @@ export function Proveedores() {
           </div>
         ) : (
           <>
-            <Tabla filas={visibles} onEditar={abrirEditar} onPapelera={setABorrar} />
+            <Tabla filas={visibles} onEditar={abrirEditar} onPapelera={setABorrar} editable={editable} />
             <ListaMovil filas={visibles} onEditar={abrirEditar} />
             {filtrando && (
               <p className="num border-t border-rule px-5 py-3 text-xs text-faint md:px-6">
@@ -178,7 +185,7 @@ export function Proveedores() {
         )}
       </Panel>
 
-      <ProveedorForm open={formOpen} proveedor={editando} existentes={lista} onClose={cerrarForm} onPapelera={setABorrar} />
+      <ProveedorForm open={formOpen} proveedor={editando} existentes={lista} onClose={cerrarForm} onPapelera={setABorrar} soloLectura={!editable} />
       <TiposModal open={tiposOpen} onClose={() => setTiposOpen(false)} usoPorTipo={usoPorTipo} />
       <ConfirmDialog
         open={aBorrar !== null}
@@ -203,18 +210,18 @@ function whatsapp(tel: string) {
 }
 
 // ---------- Escritorio y tablet: tabla ----------
-function Tabla({ filas, onEditar, onPapelera }: { filas: Proveedor[]; onEditar: (p: Proveedor) => void; onPapelera: (p: Proveedor) => void }) {
+function Tabla({ filas, onEditar, onPapelera, editable }: { filas: Proveedor[]; onEditar: (p: Proveedor) => void; onPapelera: (p: Proveedor) => void; editable: boolean }) {
   return (
-    <div className="hidden md:block">
+    <div className="hidden xl:block">
       <table className="w-full table-fixed text-sm">
         <thead>
           <tr className="text-left text-xs text-faint">
             <th className="h-10 w-[26%] pl-6 pr-3 font-normal">Proveedor</th>
             <th className="w-[15%] px-3 font-normal">Tipo</th>
             <th className="w-[20%] px-3 font-normal">Contacto</th>
-            <th className="hidden px-3 font-normal xl:table-cell">Dirección</th>
+            <th className="px-3 font-normal">Dirección</th>
             <th className="w-[104px] px-3 text-right font-normal">Alta</th>
-            <th className="w-[164px] pl-3 pr-4">
+            <th className="w-[196px] pl-3 pr-4 mouse:w-[164px]">
               <span className="sr-only">Acciones</span>
             </th>
           </tr>
@@ -241,7 +248,7 @@ function Tabla({ filas, onEditar, onPapelera }: { filas: Proveedor[]; onEditar: 
                   <span className="text-faint">—</span>
                 )}
               </td>
-              <td className="hidden px-3 xl:table-cell">
+              <td className="px-3">
                 <span className="block truncate text-muted" title={p.direccion ?? undefined}>
                   {p.direccion ?? <span className="text-faint">—</span>}
                 </span>
@@ -256,31 +263,37 @@ function Tabla({ filas, onEditar, onPapelera }: { filas: Proveedor[]; onEditar: 
                       rel="noopener noreferrer"
                       aria-label={`WhatsApp a ${p.nombre_comercial}`}
                       title="WhatsApp"
-                      className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-control text-faint transition-colors hover:bg-positive-bg hover:text-positive"
+                      className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-control text-faint transition-colors hover:bg-positive-bg hover:text-positive active:bg-positive-bg active:text-positive mouse:h-8 mouse:w-8"
                     >
                       <MessageCircle className="h-4 w-4" />
                     </a>
                   ) : (
-                    <span className="w-8 flex-none" />
+                    <span className="w-10 flex-none mouse:w-8" />
                   )}
                   {p.email ? (
                     <a
                       href={`mailto:${p.email}`}
                       aria-label={`Email a ${p.nombre_comercial}`}
                       title="Email"
-                      className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-control text-faint transition-colors hover:bg-raised hover:text-ink"
+                      className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-control text-faint transition-colors hover:bg-raised hover:text-ink active:bg-raised mouse:h-8 mouse:w-8"
                     >
                       <Mail className="h-4 w-4" />
                     </a>
                   ) : (
-                    <span className="w-8 flex-none" />
+                    <span className="w-10 flex-none mouse:w-8" />
                   )}
-                  <IconButton label={`Editar ${p.nombre_comercial}`} onClick={() => onEditar(p)}>
-                    <Pencil className="h-4 w-4" />
-                  </IconButton>
-                  <IconButton label={`Enviar ${p.nombre_comercial} a la papelera`} tone="danger" onClick={() => onPapelera(p)}>
-                    <Trash2 className="h-4 w-4" />
-                  </IconButton>
+                  {editable ? (
+                    <>
+                      <IconButton label={`Editar ${p.nombre_comercial}`} onClick={() => onEditar(p)}>
+                        <Pencil className="h-4 w-4" />
+                      </IconButton>
+                      <IconButton label={`Enviar ${p.nombre_comercial} a la papelera`} tone="danger" onClick={() => onPapelera(p)}>
+                        <Trash2 className="h-4 w-4" />
+                      </IconButton>
+                    </>
+                  ) : (
+                    <span className="w-[84px] flex-none mouse:w-[68px]" />
+                  )}
                 </div>
               </td>
             </tr>
@@ -294,7 +307,7 @@ function Tabla({ filas, onEditar, onPapelera }: { filas: Proveedor[]; onEditar: 
 // ---------- Teléfono: filas de dos líneas ----------
 function ListaMovil({ filas, onEditar }: { filas: Proveedor[]; onEditar: (p: Proveedor) => void }) {
   return (
-    <ul className="md:hidden">
+    <ul className="xl:hidden">
       {filas.map((p, i) => (
         <li key={p.id} className={clsx('flex items-center', i > 0 && 'border-t border-rule')}>
           <button onClick={() => onEditar(p)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-2 text-left active:bg-raised">
@@ -335,8 +348,8 @@ function Cargando() {
             <Skeleton className="h-4 w-48 max-w-full" />
             <Skeleton className="mt-1.5 h-3 w-24" />
           </span>
-          <Skeleton className="hidden h-[22px] w-24 md:block" />
-          <Skeleton className="hidden h-4 w-32 md:block" />
+          <Skeleton className="hidden h-[22px] w-24 xl:block" />
+          <Skeleton className="hidden h-4 w-32 xl:block" />
         </li>
       ))}
     </ul>

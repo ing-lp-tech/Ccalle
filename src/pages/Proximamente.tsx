@@ -10,10 +10,10 @@ export function Proximamente({ modulo }: { modulo: Modulo }) {
         <modulo.icon className="h-5 w-5 text-faint" strokeWidth={1.75} aria-hidden />
         <div>
           <p className="text-base font-medium">Este sector todavía se está construyendo</p>
-          <p className="mt-1 text-sm text-muted">Mientras tanto, podés cargar y ordenar a tus proveedores.</p>
+          <p className="mt-1 text-sm text-muted">Cuando esté listo va a aparecer acá, con los permisos que ya tenga tu rol.</p>
         </div>
-        <Link to="/proveedores" className="text-sm font-medium text-ink underline-offset-4 hover:underline">
-          Ir a Proveedores
+        <Link to="/" className="text-sm font-medium text-ink underline-offset-4 hover:underline">
+          Ir al inicio
         </Link>
       </Panel>
     </div>

@@ -98,7 +98,7 @@ export function PestanasInventario({ telas, insumos }: { telas?: number; insumos
       end
       className={({ isActive }) =>
         clsx(
-          'inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[5px] px-4 text-sm transition-colors duration-150 sm:flex-none',
+          'inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-[5px] px-4 text-sm transition-colors duration-150 sm:flex-none mouse:h-9',
           isActive ? 'bg-active font-medium text-ink' : 'text-muted hover:text-ink',
         )
       }

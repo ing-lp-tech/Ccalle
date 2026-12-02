@@ -7,6 +7,7 @@ import { Button, ConfirmDialog, ErrorBlock, PageHeader, Panel, Skeleton } from '
 import { errorMessage } from '../lib/supabase';
 import { formatNum, formatRelative, plural } from '../lib/format';
 import { useEliminarProveedor, usePapeleraProveedor, useProveedoresPapelera } from '../services/proveedores';
+import { usePermisos } from '../hooks/usePermisos';
 import { useEliminarItem, useInsumosPapelera, usePapeleraItem, useRollosPapelera } from '../services/inventario';
 
 /** Una fila de la papelera, sea del sector que sea. */
@@ -22,8 +23,20 @@ export function Papelera() {
   const rollos = useRollosPapelera();
   const insumos = useInsumosPapelera();
 
-  const total = (proveedores.data?.length ?? 0) + (rollos.data?.length ?? 0) + (insumos.data?.length ?? 0);
-  const cargando = proveedores.isLoading || rollos.isLoading || insumos.isLoading;
+  const restaurarProveedor = usePapeleraProveedor();
+  const eliminarProveedor = useEliminarProveedor();
+  const restaurarRollo = usePapeleraItem('tela');
+  const eliminarRollo = useEliminarItem('tela');
+  const restaurarInsumo = usePapeleraItem('insumo');
+  const eliminarInsumo = useEliminarItem('insumo');
+
+  // Cada uno ve lo borrado de los sectores que puede editar.
+  const { puede } = usePermisos();
+  const verProveedores = puede('proveedores', 'editar');
+  const verInventario = puede('inventario', 'editar');
+
+  const total = (verProveedores ? proveedores.data?.length ?? 0 : 0) + (verInventario ? (rollos.data?.length ?? 0) + (insumos.data?.length ?? 0) : 0);
+  const cargando = (verProveedores && proveedores.isLoading) || (verInventario && (rollos.isLoading || insumos.isLoading));
 
   return (
     <div className="flex flex-col gap-6">
@@ -32,6 +45,7 @@ export function Papelera() {
         subtitle={cargando ? 'Cargando…' : total ? plural(total, 'registro eliminado', 'registros eliminados') : 'Lo que se elimina queda acá hasta que lo restaures o lo borres.'}
       />
 
+      {verProveedores && (
       <Seccion
         titulo="Proveedores"
         vacio="No hay proveedores en la papelera."
@@ -47,10 +61,12 @@ export function Papelera() {
             </>
           ),
         }))}
-        restaurar={usePapeleraProveedor()}
-        eliminar={useEliminarProveedor()}
+        restaurar={restaurarProveedor}
+        eliminar={eliminarProveedor}
       />
+      )}
 
+      {verInventario && (
       <Seccion
         titulo="Rollos de tela"
         vacio="No hay rollos en la papelera."
@@ -68,10 +84,12 @@ export function Papelera() {
             </>
           ),
         }))}
-        restaurar={usePapeleraItem('tela')}
-        eliminar={useEliminarItem('tela')}
+        restaurar={restaurarRollo}
+        eliminar={eliminarRollo}
       />
+      )}
 
+      {verInventario && (
       <Seccion
         titulo="Insumos"
         vacio="No hay insumos en la papelera."
@@ -90,9 +108,10 @@ export function Papelera() {
             </>
           ),
         }))}
-        restaurar={usePapeleraItem('insumo')}
-        eliminar={useEliminarItem('insumo')}
+        restaurar={restaurarInsumo}
+        eliminar={eliminarInsumo}
       />
+      )}
     </div>
   );
 }

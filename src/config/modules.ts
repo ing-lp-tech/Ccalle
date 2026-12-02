@@ -41,7 +41,7 @@ export const MODULOS: Modulo[] = [
   { key: 'finanzas', path: '/finanzas', label: 'Finanzas', descripcion: 'Compras, pagos a proveedores, gastos y caja.', icon: Wallet, listo: false, grupo: 'comercial' },
   { key: 'cupones', path: '/cupones', label: 'Cupones', descripcion: 'Descuentos y promociones para clientes.', icon: Ticket, listo: false, grupo: 'comercial' },
 
-  { key: 'equipo', path: '/equipo', label: 'Equipo', descripcion: 'Usuarios de la app y qué puede ver cada uno.', icon: Users, listo: false, grupo: 'admin' },
+  { key: 'equipo', path: '/equipo', label: 'Equipo', descripcion: 'Usuarios de la app y qué puede ver cada uno.', icon: Users, listo: true, grupo: 'admin' },
   { key: 'configuracion', path: '/configuracion', label: 'Configuración', descripcion: 'Datos de la empresa y preferencias.', icon: Settings, listo: false, grupo: 'admin' },
   { key: 'papelera', path: '/papelera', label: 'Papelera', descripcion: 'Registros eliminados: restaurar o borrar definitivamente.', icon: Trash2, listo: true, grupo: 'admin' },
 ];
@@ -55,3 +55,6 @@ export const GRUPOS: { key: Modulo['grupo']; label: string | null }[] = [
 
 export const moduloPorPath = (path: string) =>
   MODULOS.find((m) => m.path === path) ?? MODULOS.find((m) => m.path !== '/' && path.startsWith(`${m.path}/`));
+
+/** Sectores a los que se les da permiso por rol (Dashboard es de todos; Papelera y Equipo se manejan aparte). */
+export const MODULOS_CON_PERMISO = MODULOS.filter((m) => !['dashboard', 'papelera', 'equipo'].includes(m.key));

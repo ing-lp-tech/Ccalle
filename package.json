@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:movil": "vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "icons": "node scripts/icons.mjs"

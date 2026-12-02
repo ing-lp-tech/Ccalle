@@ -17,6 +17,8 @@ import {
   type Clase,
 } from '../../services/inventario';
 import type { Insumo, LoteInsumo, LoteTela, RolloTela } from '../../types';
+import { formatUsd } from '../../services/cotizacion';
+import { usePermisos } from '../../hooks/usePermisos';
 import { ESTADOS, EstadoPill, PestanasInventario, detalleTipo, estadoInsumo, estadoRollo, type Estado } from './comun';
 import { IngresoForm } from './IngresoForm';
 import { ItemForm } from './ItemForm';
@@ -58,6 +60,8 @@ function Vista({ clase }: { clase: Clase }) {
   const tipos = esTela ? tiposTela : tiposInsumo;
   const enPapelera = esTela ? rollosPapelera : insumosPapelera;
   const moverPapelera = usePapeleraItem(clase);
+  // Con permiso de solo ver: se mira el stock pero no se ingresa ni se cambia nada.
+  const editable = usePermisos().puede('inventario', 'editar');
 
   const [params, setParams] = useSearchParams();
   const [busqueda, setBusqueda] = useState('');
@@ -74,12 +78,12 @@ function Vista({ clase }: { clase: Clase }) {
 
   // Acceso directo "Ingresar rollos" del ícono de la app instalada (?ingresar=1)
   useEffect(() => {
-    if (params.get('ingresar') === '1') {
+    if (params.get('ingresar') === '1' && editable) {
       setIngresoOpen(true);
       params.delete('ingresar');
       setParams(params, { replace: true });
     }
-  }, [params, setParams]);
+  }, [params, setParams, editable]);
 
   const porBusqueda = useMemo(() => {
     const q = normalize(busqueda.trim());
@@ -199,6 +203,7 @@ function Vista({ clase }: { clase: Clase }) {
         title="Inventario"
         subtitle={subtitulo}
         actions={
+          editable && (
           <>
             <Button icon={<Tags className="h-4 w-4" />} onClick={() => setTiposOpen(true)}>
               {esTela ? 'Tipos de tela' : 'Tipos de insumo'}
@@ -207,6 +212,7 @@ function Vista({ clase }: { clase: Clase }) {
               {esTela ? 'Ingresar rollos' : 'Ingresar insumos'}
             </Button>
           </>
+          )
         }
       />
 
@@ -222,7 +228,7 @@ function Vista({ clase }: { clase: Clase }) {
             label={esTela ? 'Buscar rollos' : 'Buscar insumos'}
             className="md:w-[320px] md:flex-none"
           />
-          <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:px-0" role="group" aria-label="Filtrar por estado">
+          <div className="scroll-x -mx-3 flex gap-1.5 px-3 md:mx-0 md:px-0" role="group" aria-label="Filtrar por estado">
             <FiltroChip activo={estadoFiltro === null} onClick={() => setEstadoFiltro(null)} label="Todos" count={porBusqueda.length} />
             {ESTADOS.map((e) => (
               <FiltroChip key={e.key} activo={estadoFiltro === e.key} onClick={() => setEstadoFiltro(estadoFiltro === e.key ? null : e.key)} label={e.label} count={conteoEstados.get(e.key) ?? 0} />
@@ -248,7 +254,7 @@ function Vista({ clase }: { clase: Clase }) {
                   : 'Cargá cada compra como un lote: tipo, unidad, costo y proveedor, y abajo una fila por variante con su cantidad.'
             }
             accion={
-              sinTipos ? (
+              !editable ? null : sinTipos ? (
                 <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setNuevoTipoOpen(true)}>
                   {esTela ? 'Nuevo tipo de tela' : 'Nuevo tipo de insumo'}
                 </Button>
@@ -283,7 +289,7 @@ function Vista({ clase }: { clase: Clase }) {
                     {abierto && (
                       <div className="anim-fade flex flex-col gap-3 px-3 pb-4 md:px-6">
                         {g.lotes.map(({ lote, items }) => (
-                          <LoteBloque key={lote.id} lote={lote} items={items} onEditar={setEditItem} onEditarLote={setEditLote} onPapelera={setABorrar} />
+                          <LoteBloque key={lote.id} lote={lote} items={items} onEditar={setEditItem} onEditarLote={setEditLote} onPapelera={setABorrar} editable={editable} />
                         ))}
                       </div>
                     )}
@@ -303,7 +309,7 @@ function Vista({ clase }: { clase: Clase }) {
       <IngresoForm open={ingresoOpen} clase={clase} onClose={cerrarIngreso} />
       <TiposModal open={tiposOpen} clase={clase} onClose={() => setTiposOpen(false)} usoPorTipo={usoPorTipo} />
       <TipoForm open={nuevoTipoOpen} clase={clase} tipo={null} onClose={() => setNuevoTipoOpen(false)} />
-      <ItemForm open={editItem !== null} clase={clase} item={editItem} onClose={() => setEditItem(null)} onPapelera={setABorrar} onEditarLote={(i) => setEditLote(i.lote)} />
+      <ItemForm open={editItem !== null} clase={clase} item={editItem} soloLectura={!editable} onClose={() => setEditItem(null)} onPapelera={setABorrar} onEditarLote={(i) => setEditLote(i.lote)} />
       <LoteForm open={editLote !== null} clase={clase} lote={editLote} cantidad={editLote ? itemsPorLote.get(editLote.id) ?? 0 : 0} onClose={() => setEditLote(null)} />
       <ConfirmDialog
         open={aBorrar !== null}
@@ -364,7 +370,7 @@ function GrupoCabecera({ grupo, abierto, onToggle, unico }: { grupo: Grupo; abie
       onClick={onToggle}
       disabled={unico}
       aria-expanded={abierto}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-100 hover:bg-raised/60 disabled:cursor-default disabled:hover:bg-transparent md:px-6"
+      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-100 hover:bg-raised/60 active:bg-raised disabled:cursor-default disabled:hover:bg-transparent md:px-6"
     >
       <ChevronRight className={clsx('h-4 w-4 flex-none text-faint transition-transform duration-200', abierto && 'rotate-90', unico && 'invisible')} aria-hidden />
       <span className="min-w-0 flex-1">
@@ -385,8 +391,11 @@ function GrupoCabecera({ grupo, abierto, onToggle, unico }: { grupo: Grupo; abie
 // ---------------------------------------------------------------------
 // Un lote (un ingreso) con sus rollos o insumos.
 // ---------------------------------------------------------------------
-const COLS_TELA = 'md:grid-cols-[96px_minmax(0,1fr)_140px_140px_96px_72px]';
-const COLS_INSUMO = 'md:grid-cols-[96px_minmax(0,1fr)_200px_96px_72px]';
+/** " (US$ 2,52)" si el lote tiene cotización guardada. */
+const usd = (n: number | null) => (n ? ` (${formatUsd(n)})` : '');
+
+const COLS_TELA = 'xl:grid-cols-[96px_minmax(0,1fr)_140px_140px_96px_88px]';
+const COLS_INSUMO = 'xl:grid-cols-[96px_minmax(0,1fr)_200px_96px_88px]';
 
 function LoteBloque({
   lote,
@@ -394,17 +403,19 @@ function LoteBloque({
   onEditar,
   onEditarLote,
   onPapelera,
+  editable,
 }: {
   lote: Lote;
   items: Item[];
   onEditar: (i: Item) => void;
   onEditarLote: (l: Lote) => void;
   onPapelera: (i: Item) => void;
+  editable: boolean;
 }) {
   const tela = 'costo_metro' in lote;
   const partes = tela
-    ? [lote.proveedor?.nombre_comercial, lote.costo_metro ? `${formatMoney(lote.costo_metro)}/m` : null, lote.ancho_cm ? `${formatNum(lote.ancho_cm)} cm de ancho` : null]
-    : [lote.proveedor?.nombre_comercial, lote.costo_unitario ? `${formatMoney(lote.costo_unitario)} c/u` : null];
+    ? [lote.proveedor?.nombre_comercial, lote.costo_metro ? `${formatMoney(lote.costo_metro)}/m${usd(lote.costo_metro_usd)}` : null, lote.ancho_cm ? `${formatNum(lote.ancho_cm)} cm de ancho` : null]
+    : [lote.proveedor?.nombre_comercial, lote.costo_unitario ? `${formatMoney(lote.costo_unitario)} c/u${usd(lote.costo_unitario_usd)}` : null];
   const cols = tela ? COLS_TELA : COLS_INSUMO;
 
   return (
@@ -416,13 +427,17 @@ function LoteBloque({
             <span key={p}> · {p}</span>
           ))}
         </p>
-        <IconButton label={`Editar lote del ${formatDate(lote.created_at)}`} onClick={() => onEditarLote(lote)}>
-          <Pencil className="h-3.5 w-3.5" />
-        </IconButton>
+        {editable ? (
+          <IconButton label={`Editar lote del ${formatDate(lote.created_at)}`} onClick={() => onEditarLote(lote)}>
+            <Pencil className="h-3.5 w-3.5" />
+          </IconButton>
+        ) : (
+          <span className="h-8" />
+        )}
       </div>
 
-      {/* Encabezados (escritorio) */}
-      <div className={clsx('hidden gap-3 px-3 pt-2 text-xs text-faint md:grid', cols)}>
+      {/* Encabezados (pantallas anchas) */}
+      <div className={clsx('hidden gap-3 px-3 pt-2 text-xs text-faint xl:grid', cols)}>
         <span>Código</span>
         <span>{tela ? 'Color' : 'Detalle'}</span>
         {tela ? (
@@ -442,9 +457,9 @@ function LoteBloque({
           const estado = estadoDe(i);
           const agotado = estado === 'agotado';
           return (
-            <li key={i.id} className={clsx(idx > 0 && 'border-t border-rule md:border-0')}>
-              {/* Escritorio */}
-              <div onClick={() => onEditar(i)} className={clsx('group hidden cursor-pointer items-center gap-3 px-3 py-1.5 text-sm transition-colors duration-100 hover:bg-raised/60 md:grid', cols)}>
+            <li key={i.id} className={clsx(idx > 0 && 'border-t border-rule xl:border-0')}>
+              {/* Pantallas anchas: tabla */}
+              <div onClick={() => onEditar(i)} className={clsx('group hidden cursor-pointer items-center gap-3 px-3 py-1.5 text-sm transition-colors duration-100 hover:bg-raised/60 xl:grid', cols)}>
                 <span className="num text-xs text-muted">{i.codigo}</span>
                 <span className={clsx('truncate', agotado ? 'text-faint' : 'text-ink')}>{textoDe(i) || <span className="text-faint">—</span>}</span>
                 {esRollo(i) ? (
@@ -459,17 +474,21 @@ function LoteBloque({
                   <EstadoPill estado={estado} />
                 </span>
                 <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                  {editable && (
+                  <>
                   <IconButton label={`Editar ${i.codigo}`} onClick={() => onEditar(i)}>
                     <Pencil className="h-4 w-4" />
                   </IconButton>
                   <IconButton label={`Enviar ${i.codigo} a la papelera`} tone="danger" onClick={() => onPapelera(i)}>
                     <Trash2 className="h-4 w-4" />
                   </IconButton>
+                  </>
+                  )}
                 </span>
               </div>
 
-              {/* Teléfono */}
-              <button onClick={() => onEditar(i)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-raised md:hidden">
+              {/* Teléfono, tablet y PC chica: lista de dos líneas */}
+              <button onClick={() => onEditar(i)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-raised xl:hidden">
                 <span className="min-w-0 flex-1">
                   <span className={clsx('block truncate', agotado ? 'text-faint' : 'text-ink')}>{textoDe(i) || 'Sin detalle'}</span>
                   <span className="num mt-0.5 block truncate text-[13px] text-faint">

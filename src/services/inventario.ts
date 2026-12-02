@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { nowForDb } from '../lib/format';
 import type { Insumo, RolloTela, TipoInsumo, TipoInventarioInput, TipoTela } from '../types';
+import type { Cotizacion } from './cotizacion';
 
 export type Clase = 'tela' | 'insumo';
 
@@ -10,10 +11,10 @@ const TABLAS = {
   insumo: { tipos: 'tipos_insumo', lotes: 'lotes_insumo', items: 'insumos' },
 } as const;
 
-const LOTE_TELA = 'id, tipo_tela_id, proveedor_id, costo_metro, ancho_cm, created_at, tipo:tipos_tela(id, nombre, composicion, onzas), proveedor:proveedores(id, nombre_comercial)';
+const LOTE_TELA = 'id, tipo_tela_id, proveedor_id, costo_metro, ancho_cm, cotizacion_usd, cotizacion_fuente, costo_metro_usd, created_at, tipo:tipos_tela(id, nombre, composicion, onzas), proveedor:proveedores(id, nombre_comercial)';
 const ROLLO = `id, codigo, lote_id, color, metros, kg, metros_disponible, kg_disponible, deleted_at, created_at, lote:lotes_tela!inner(${LOTE_TELA})`;
 
-const LOTE_INSUMO = 'id, tipo_insumo_id, proveedor_id, unidad, costo_unitario, created_at, tipo:tipos_insumo(id, nombre, composicion), proveedor:proveedores(id, nombre_comercial)';
+const LOTE_INSUMO = 'id, tipo_insumo_id, proveedor_id, unidad, costo_unitario, cotizacion_usd, cotizacion_fuente, costo_unitario_usd, created_at, tipo:tipos_insumo(id, nombre, composicion), proveedor:proveedores(id, nombre_comercial)';
 const INSUMO = `id, codigo, lote_id, detalle, cantidad, cantidad_disponible, deleted_at, created_at, lote:lotes_insumo!inner(${LOTE_INSUMO})`;
 
 export const invKeys = {
@@ -33,7 +34,7 @@ function mapRollo(r: RolloTela): RolloTela {
     kg: num(r.kg),
     metros_disponible: num(r.metros_disponible),
     kg_disponible: num(r.kg_disponible),
-    lote: { ...r.lote, costo_metro: num(r.lote.costo_metro), ancho_cm: numOrNull(r.lote.ancho_cm), tipo: r.lote.tipo ? { ...r.lote.tipo, onzas: numOrNull(r.lote.tipo.onzas) } : null },
+    lote: { ...r.lote, costo_metro: num(r.lote.costo_metro), ancho_cm: numOrNull(r.lote.ancho_cm), cotizacion_usd: numOrNull(r.lote.cotizacion_usd), costo_metro_usd: numOrNull(r.lote.costo_metro_usd), tipo: r.lote.tipo ? { ...r.lote.tipo, onzas: numOrNull(r.lote.tipo.onzas) } : null },
   };
 }
 
@@ -42,7 +43,7 @@ function mapInsumo(i: Insumo): Insumo {
     ...i,
     cantidad: num(i.cantidad),
     cantidad_disponible: num(i.cantidad_disponible),
-    lote: { ...i.lote, costo_unitario: num(i.lote.costo_unitario) },
+    lote: { ...i.lote, costo_unitario: num(i.lote.costo_unitario), cotizacion_usd: numOrNull(i.lote.cotizacion_usd), costo_unitario_usd: numOrNull(i.lote.costo_unitario_usd) },
   };
 }
 
@@ -133,6 +134,7 @@ export interface IngresoRollos {
   costo_metro: number;
   ancho_cm: number | null;
   rollos: { color: string; metros: number; kg: number }[];
+  cotizacion: Cotizacion | null;
 }
 
 export interface IngresoInsumos {
@@ -141,6 +143,7 @@ export interface IngresoInsumos {
   unidad: string;
   costo_unitario: number;
   items: { detalle: string | null; cantidad: number }[];
+  cotizacion: Cotizacion | null;
 }
 
 export function useIngresarRollos() {
@@ -153,6 +156,8 @@ export function useIngresarRollos() {
         p_costo_metro: i.costo_metro,
         p_ancho_cm: i.ancho_cm,
         p_rollos: i.rollos.map((r) => ({ color: r.color.trim(), metros: r.metros, kg: r.kg })),
+        p_cotizacion_usd: i.cotizacion?.venta ?? null,
+        p_cotizacion_fuente: i.cotizacion?.fuente ?? null,
       });
       if (error) throw error;
       return data as number;
@@ -171,6 +176,8 @@ export function useIngresarInsumos() {
         p_unidad: i.unidad,
         p_costo_unitario: i.costo_unitario,
         p_items: i.items.map((r) => ({ detalle: textoONull(r.detalle), cantidad: r.cantidad })),
+        p_cotizacion_usd: i.cotizacion?.venta ?? null,
+        p_cotizacion_fuente: i.cotizacion?.fuente ?? null,
       });
       if (error) throw error;
       return data as number;

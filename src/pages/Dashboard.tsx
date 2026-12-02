@@ -9,6 +9,7 @@ import { formatNum, formatRelative, plural } from '../lib/format';
 import { useProveedores, useProveedoresPapelera } from '../services/proveedores';
 import { useInsumos, useInsumosPapelera, useRollos, useRollosPapelera } from '../services/inventario';
 import { estadoInsumo, estadoRollo } from './inventario/comun';
+import { usePermisos } from '../hooks/usePermisos';
 
 const hoy = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
@@ -74,38 +75,40 @@ export function Dashboard() {
 
   const recientes = useMemo(() => [...lista].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5), [lista]);
 
+  // Cada uno ve en el Dashboard solo los datos de sus sectores.
+  const { puede, puedeEntrar } = usePermisos();
+  const verInv = puede('inventario');
+  const verProv = puede('proveedores');
+  const editaInv = puede('inventario', 'editar');
+  const editaProv = puede('proveedores', 'editar');
+
   const cargando = proveedores.isLoading;
   const cargandoInv = rollos.isLoading || insumos.isLoading;
-  const enPapelera = (papelera.data?.length ?? 0) + (rollosPapelera.data?.length ?? 0) + (insumosPapelera.data?.length ?? 0);
+  const enPapelera = (editaProv ? papelera.data?.length ?? 0 : 0) + (editaInv ? (rollosPapelera.data?.length ?? 0) + (insumosPapelera.data?.length ?? 0) : 0);
 
-  const kpis: { label: string; value: string | number; sub?: string; to: string; loading: boolean }[] = [
-    { label: 'Rollos con stock', value: rollosConStock.length, sub: `${formatNum(kgDisp, 1)} kg · ${formatNum(mDisp)} m`, to: '/inventario', loading: cargandoInv },
-    { label: 'Insumos con stock', value: insumosConStock.length, sub: insumos.data ? `${plural(insumos.data.length, 'fila', 'filas')} cargadas` : undefined, to: '/inventario/insumos', loading: cargandoInv },
-    { label: 'Proveedores activos', value: lista.length, sub: `${plural(porTipo.length, 'tipo', 'tipos')} en uso`, to: '/proveedores', loading: cargando },
-    { label: 'En papelera', value: enPapelera, to: '/papelera', loading: cargando || cargandoInv },
-  ];
+  const kpis: { label: string; value: string | number; sub?: string; to: string; loading: boolean; ver: boolean }[] = [
+    { label: 'Rollos con stock', value: rollosConStock.length, sub: `${formatNum(kgDisp, 1)} kg · ${formatNum(mDisp)} m`, to: '/inventario', loading: cargandoInv, ver: verInv },
+    { label: 'Insumos con stock', value: insumosConStock.length, sub: insumos.data ? `${plural(insumos.data.length, 'fila', 'filas')} cargadas` : undefined, to: '/inventario/insumos', loading: cargandoInv, ver: verInv },
+    { label: 'Proveedores activos', value: lista.length, sub: `${plural(porTipo.length, 'tipo', 'tipos')} en uso`, to: '/proveedores', loading: cargando, ver: verProv },
+    { label: 'En papelera', value: enPapelera, to: '/papelera', loading: cargando || cargandoInv, ver: editaInv || editaProv },
+  ].filter((k) => k.ver);
 
   const maxTipo = porTipo[0]?.n ?? 0;
-  const sectores = MODULOS.filter((m) => m.path !== '/');
+  const sectores = MODULOS.filter((m) => m.path !== '/' && puedeEntrar(m));
+  const COLS_LG: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Dashboard" subtitle={<span className="first-letter:uppercase">{hoy}</span>} />
 
       {/* Indicadores: un solo panel dividido */}
-      <Panel className="grid grid-cols-2 lg:grid-cols-4">
-        {kpis.map((k, i) => (
+      {kpis.length > 0 && (
+      <Panel className={clsx('grid grid-cols-2 gap-px overflow-hidden bg-border', COLS_LG[kpis.length])}>
+        {kpis.map((k) => (
           <Link
             key={k.label}
             to={k.to}
-            className={clsx(
-              'group flex flex-col gap-1.5 px-4 py-4 transition-colors hover:bg-raised/60 md:px-6 md:py-5',
-              i % 2 === 1 && 'border-l border-border',
-              i >= 2 && 'border-t border-border lg:border-t-0',
-              i === 2 && 'lg:border-l',
-              i === 0 && 'rounded-tl-card lg:rounded-l-card',
-              i === 3 && 'rounded-br-card lg:rounded-r-card',
-            )}
+            className="group flex flex-col gap-1.5 bg-surface px-4 py-4 transition-colors odd:last:col-span-2 hover:bg-raised md:px-6 md:py-5 lg:odd:last:col-span-1"
           >
             <span className="text-[13px] text-muted first-letter:uppercase">{k.label}</span>
             {k.loading ? <Skeleton className="h-8 w-12" /> : <span className="num font-condensed text-[32px] font-semibold leading-8">{k.value}</span>}
@@ -113,8 +116,9 @@ export function Dashboard() {
           </Link>
         ))}
       </Panel>
+      )}
 
-      {proveedores.isError && (
+      {verProv && proveedores.isError && (
         <Panel>
           <ErrorBlock message={`No se pudieron cargar los datos. ${errorMessage(proveedores.error)}`} onRetry={() => proveedores.refetch()} />
         </Panel>
@@ -122,6 +126,7 @@ export function Dashboard() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {/* Tela disponible por tipo */}
+        {verInv && (
         <Panel>
           <header className="flex items-center justify-between px-4 pb-2 pt-4 md:px-6">
             <h2 className="text-base font-medium">Tela disponible por tipo</h2>
@@ -153,13 +158,18 @@ export function Dashboard() {
           )}
         </Panel>
 
+        )}
+
         {/* Últimos ingresos */}
+        {verInv && (
         <Panel>
           <header className="flex items-center justify-between px-4 pb-2 pt-4 md:px-6">
             <h2 className="text-base font-medium">Últimos ingresos</h2>
-            <Link to="/inventario?ingresar=1" className="text-[13px] text-muted hover:text-ink">
-              Ingresar rollos
-            </Link>
+            {editaInv && (
+              <Link to="/inventario?ingresar=1" className="text-[13px] text-muted hover:text-ink">
+                Ingresar rollos
+              </Link>
+            )}
           </header>
           {cargandoInv ? (
             <ListaSkeleton />
@@ -169,7 +179,7 @@ export function Dashboard() {
             <ul className="pb-2">
               {ingresos.map((g) => (
                 <li key={g.key}>
-                  <Link to={g.to} className="flex items-center gap-4 px-4 py-2.5 transition-colors hover:bg-raised/60 md:px-6">
+                  <Link to={g.to} className="flex items-center gap-4 px-4 py-2.5 transition-colors hover:bg-raised/60 active:bg-raised md:px-6">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-ink">{g.titulo}</span>
                       <span className="num mt-0.5 block truncate text-xs text-faint">{g.detalle}</span>
@@ -182,7 +192,10 @@ export function Dashboard() {
           )}
         </Panel>
 
+        )}
+
         {/* Proveedores por tipo */}
+        {verProv && (
         <Panel>
           <header className="flex items-center justify-between px-4 pb-2 pt-4 md:px-6">
             <h2 className="text-base font-medium">Proveedores por tipo</h2>
@@ -211,13 +224,18 @@ export function Dashboard() {
           )}
         </Panel>
 
+        )}
+
         {/* Últimos cargados */}
+        {verProv && (
         <Panel>
           <header className="flex items-center justify-between px-4 pb-2 pt-4 md:px-6">
             <h2 className="text-base font-medium">Últimos proveedores cargados</h2>
-            <Link to="/proveedores?nuevo=1" className="text-[13px] text-muted hover:text-ink">
-              Agregar
-            </Link>
+            {editaProv && (
+              <Link to="/proveedores?nuevo=1" className="text-[13px] text-muted hover:text-ink">
+                Agregar
+              </Link>
+            )}
           </header>
           {cargando ? (
             <ListaSkeleton />
@@ -227,7 +245,7 @@ export function Dashboard() {
             <ul className="pb-2">
               {recientes.map((p) => (
                 <li key={p.id}>
-                  <Link to="/proveedores" className="flex items-center gap-4 px-4 py-2.5 transition-colors hover:bg-raised/60 md:px-6">
+                  <Link to="/proveedores" className="flex items-center gap-4 px-4 py-2.5 transition-colors hover:bg-raised/60 active:bg-raised md:px-6">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-ink">{p.nombre_comercial}</span>
                       <span className="mt-0.5 block truncate text-xs text-faint">
@@ -241,9 +259,11 @@ export function Dashboard() {
             </ul>
           )}
         </Panel>
+        )}
       </div>
 
       {/* Sectores de la fábrica */}
+      {sectores.length > 0 && (
       <Panel>
         <header className="px-4 pb-2 pt-4 md:px-6">
           <h2 className="text-base font-medium">Sectores</h2>
@@ -251,7 +271,7 @@ export function Dashboard() {
         <ul className="grid grid-cols-1 px-2 pb-3 sm:grid-cols-2 md:px-4 xl:grid-cols-3">
           {sectores.map((m) => (
             <li key={m.key}>
-              <Link to={m.path} className="group flex items-center gap-3 rounded-control px-2 py-2.5 transition-colors hover:bg-raised">
+              <Link to={m.path} className="group flex items-center gap-3 rounded-control px-2 py-2.5 transition-colors hover:bg-raised active:bg-raised">
                 <m.icon className={clsx('h-4 w-4 flex-none', m.listo ? 'text-ink' : 'text-faint')} strokeWidth={1.75} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className={clsx('block truncate text-sm', m.listo ? 'text-ink' : 'text-muted')}>{m.label}</span>
@@ -263,6 +283,7 @@ export function Dashboard() {
           ))}
         </ul>
       </Panel>
+      )}
     </div>
   );
 }

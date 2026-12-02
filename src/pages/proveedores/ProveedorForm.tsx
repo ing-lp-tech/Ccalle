@@ -16,13 +16,15 @@ interface Props {
   existentes: Proveedor[];
   onClose: () => void;
   onPapelera: (p: Proveedor) => void;
+  /** Permiso de solo ver: muestra los datos sin poder cambiarlos. */
+  soloLectura?: boolean;
 }
 
 type Form = { nombre_comercial: string; tipo: string; telefono: string; email: string; direccion: string; observaciones: string };
 
 const vacio: Form = { nombre_comercial: '', tipo: '', telefono: '', email: '', direccion: '', observaciones: '' };
 
-export function ProveedorForm({ open, proveedor, existentes, onClose, onPapelera }: Props) {
+export function ProveedorForm({ open, proveedor, existentes, onClose, onPapelera, soloLectura = false }: Props) {
   const tipos = useTiposProveedor();
   const guardar = useGuardarProveedor();
   const guardarTipo = useGuardarTipo();
@@ -118,6 +120,9 @@ export function ProveedorForm({ open, proveedor, existentes, onClose, onPapelera
         )
       }
       footer={
+        soloLectura ? (
+          <Button onClick={onClose}>Cerrar</Button>
+        ) : (
         <>
           {proveedor && (
             <Button variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={() => onPapelera(proveedor)} className="hover:!bg-negative-bg hover:!text-negative sm:mr-auto">
@@ -129,9 +134,11 @@ export function ProveedorForm({ open, proveedor, existentes, onClose, onPapelera
             {proveedor ? 'Guardar cambios' : 'Agregar proveedor'}
           </Button>
         </>
+        )
       }
     >
-      <form id="proveedor-form" onSubmit={submit} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <form id="proveedor-form" onSubmit={submit} noValidate>
+        <fieldset disabled={soloLectura} className="grid grid-cols-1 gap-4 disabled:opacity-80 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Field label="Nombre comercial" error={err('nombre_comercial')} hint={duplicado ? `Ya existe ${duplicado.codigo} con este nombre.` : undefined}>
             {(p) => <Input {...p} value={form.nombre_comercial} maxLength={150} autoComplete="off" onChange={(e) => set('nombre_comercial', e.target.value)} />}
@@ -170,7 +177,7 @@ export function ProveedorForm({ open, proveedor, existentes, onClose, onPapelera
                   }
                 }}
               />
-              <Button onClick={agregarTipo} loading={guardarTipo.isPending} disabled={!nuevoTipo.trim()} className="h-10">
+              <Button onClick={agregarTipo} loading={guardarTipo.isPending} disabled={!nuevoTipo.trim()} className="h-11 mouse:h-10">
                 Agregar
               </Button>
             </div>
@@ -206,6 +213,7 @@ export function ProveedorForm({ open, proveedor, existentes, onClose, onPapelera
             {(p) => <Textarea {...p} value={form.observaciones} rows={3} onChange={(e) => set('observaciones', e.target.value)} />}
           </Field>
         </div>
+        </fieldset>
       </form>
     </Modal>
   );
